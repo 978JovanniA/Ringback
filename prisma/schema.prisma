@@ -1,0 +1,204 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+/// A contractor shop. Every customer, call, and text hangs off this row.
+model Business {
+  id                       String   @id @default(cuid())
+  name                     String   @default("")
+  trade                    String   @default("electrician")
+  twilioNumber             String?  @unique
+  smsTemplate              String
+  reminderThresholdMinutes Int      @default(45)
+  timezone                 String   @default("America/Chicago")
+  onboardingComplete       Boolean  @default(false)
+  isDemo                   Boolean  @default(false)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  users         User[]
+  clients       Client[]
+  callbacks     Callback[]
+  appointments  Appointment[]
+  todos         Todo[]
+  notifications Notification[]
+  notes         Note[]
+  messages      SmsMessage[]
+  subscription  Subscription?
+}
+
+model User {
+  id           String   @id @default(cuid())
+  businessId   String
+  business     Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name         String
+  email        String   @unique
+  phone        String   @default("")
+  passwordHash String
+  role         String   @default("owner")
+  createdAt    DateTime @default(now())
+  sessions     Session[]
+
+  @@index([businessId])
+}
+
+model Session {
+  tokenHash String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+/// Billing is not charged yet. The row exists so a plan can be attached later
+/// (Stripe customer and subscription ids stay empty until then).
+model Subscription {
+  id                   String    @id @default(cuid())
+  businessId           String    @unique
+  business             Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  plan                 String    @default("trial")
+  status               String    @default("trialing")
+  stripeCustomerId     String    @default("")
+  stripeSubscriptionId String    @default("")
+  currentPeriodEnd     DateTime?
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+}
+
+model Client {
+  id           String        @id @default(cuid())
+  businessId   String
+  business     Business      @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  name         String
+  phone        String
+  phoneKey     String
+  address      String        @default("")
+  notes        String        @default("")
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  callbacks    Callback[]
+  appointments Appointment[]
+  threadNotes  Note[]
+
+  @@unique([businessId, phoneKey])
+  @@index([businessId, name])
+}
+
+model Callback {
+  id             String    @id @default(cuid())
+  businessId     String
+  business       Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  clientId       String?
+  client         Client?   @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  callerNumber   String
+  callerKey      String
+  callerName     String    @default("")
+  callSid        String?
+  calledAt       DateTime
+  voicemailUrl   String    @default("")
+  transcription  String    @default("")
+  status         String    @default("new")
+  urgency        String    @default("normal")
+  snoozeUntil    DateTime?
+  autoTextBody   String    @default("")
+  autoTextSentAt DateTime?
+  autoTextError  String    @default("")
+  lastReminderAt DateTime?
+  source         String    @default("voice")
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  messages      SmsMessage[]
+  notes         Note[]
+  notifications Notification[]
+  appointments  Appointment[]
+
+  @@unique([businessId, callSid])
+  @@index([businessId, status, calledAt])
+  @@index([businessId, callerKey])
+}
+
+model SmsMessage {
+  id         String   @id @default(cuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  callbackId String
+  callback   Callback @relation(fields: [callbackId], references: [id], onDelete: Cascade)
+  direction  String
+  body       String
+  fromNumber String
+  toNumber   String
+  twilioSid  String?  @unique
+  status     String   @default("sent")
+  createdAt  DateTime @default(now())
+
+  @@index([callbackId, createdAt])
+  @@index([businessId])
+}
+
+model Note {
+  id         String    @id @default(cuid())
+  businessId String
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  callbackId String?
+  callback   Callback? @relation(fields: [callbackId], references: [id], onDelete: Cascade)
+  clientId   String?
+  client     Client?   @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  body       String
+  createdAt  DateTime  @default(now())
+
+  @@index([businessId, createdAt])
+  @@index([callbackId])
+}
+
+model Appointment {
+  id         String    @id @default(cuid())
+  businessId String
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  clientId   String?
+  client     Client?   @relation(fields: [clientId], references: [id], onDelete: SetNull)
+  callbackId String?
+  callback   Callback? @relation(fields: [callbackId], references: [id], onDelete: SetNull)
+  title      String
+  address    String    @default("")
+  startsAt   DateTime
+  endsAt     DateTime?
+  notes      String    @default("")
+  status     String    @default("scheduled")
+  createdAt  DateTime  @default(now())
+
+  @@index([businessId, startsAt])
+}
+
+model Todo {
+  id         String    @id @default(cuid())
+  businessId String
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  title      String
+  dueAt      DateTime?
+  doneAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([businessId, doneAt])
+}
+
+model Notification {
+  id         String    @id @default(cuid())
+  businessId String
+  business   Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  callbackId String?
+  callback   Callback? @relation(fields: [callbackId], references: [id], onDelete: Cascade)
+  body       String
+  channel    String
+  readAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([businessId, readAt])
+}
