@@ -304,6 +304,20 @@ export async function ensureDemoBusiness() {
   return createDemoBusiness();
 }
 
+/** Startup seed: load the sample shop only when the database has no businesses yet. */
+export async function seedIfEmpty() {
+  if (!isDemoMode()) {
+    console.log("DEMO_MODE is off. Skipping demo seed.");
+    return null;
+  }
+  const count = await prisma.business.count();
+  if (count > 0) {
+    console.log("Database already has businesses. Skipping seed.");
+    return null;
+  }
+  return createDemoBusiness();
+}
+
 export async function resetDemoContent(businessId: string) {
   const business = await prisma.business.findFirst({ where: { id: businessId, isDemo: true } });
   if (!business) throw new Error("Not a demo business");

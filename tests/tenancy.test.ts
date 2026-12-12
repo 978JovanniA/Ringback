@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { GET as health } from "../src/app/api/health/route";
 import { assignTwilioNumber, registerOwner } from "../src/lib/accounts";
 import { captureMissedCall, listQueue } from "../src/lib/callbacks";
 import { listClients } from "../src/lib/clients";
@@ -7,6 +8,14 @@ import { runReminders } from "../src/lib/reminders";
 import { createShop, resetDb } from "./helpers";
 
 beforeEach(resetDb);
+
+describe("health", () => {
+  it("answers ok when the database is reachable", async () => {
+    const response = await health();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+  });
+});
 
 describe("accounts", () => {
   it("creates an isolated trial business", async () => {

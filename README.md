@@ -129,7 +129,7 @@ See `.env.example`.
 
 | Variable | Purpose |
 | --- | --- |
-| `DATABASE_URL` | SQLite file, resolved relative to `prisma/` |
+| `DATABASE_URL` | SQLite file. Local: `file:./dev.db` (relative to `prisma/`). Railway volume: `file:/data/ringback.db` |
 | `DEMO_MODE` | `true` or `false` |
 | `PUBLIC_BASE_URL` | Public origin Twilio calls |
 | `TWILIO_ACCOUNT_SID` | Platform account. Blank in demo |
@@ -146,15 +146,31 @@ The suite covers phone matching, urgency, the auto-text template, per-number web
 
 ## Deployment
 
-Run it on a Node 22 host with a persistent disk. SQLite will not survive a serverless filesystem that forgets the file between requests.
+### Railway
+
+The repo includes a `Dockerfile` and `railway.json`. Do not rely on the container disk for SQLite. Add a volume mounted at `/data`.
+
+| Setting | Value |
+| --- | --- |
+| Build | Dockerfile (`npm ci`, `prisma generate`, `next build`) |
+| Start | `npm run start:railway` |
+| Healthcheck | `GET /api/health` |
+| Volume | `/data` |
+| `DATABASE_URL` | `file:/data/ringback.db` |
+
+`npm run start:railway` creates the SQLite directory, applies Prisma migrations, seeds the Hart Electric demo only when the database has no businesses and `DEMO_MODE=true`, then listens on `0.0.0.0` and `$PORT`.
+
+Set `DEMO_MODE=true` for the public demo. Generate a long random `CRON_SECRET`. Leave the Twilio variables unset until a real account is connected. Set `PUBLIC_BASE_URL` to the Railway HTTPS origin when you turn Twilio on. Sessions are random tokens stored in the database, so there is no separate session secret.
+
+### Any other Node host
+
+Use a persistent disk. SQLite will not survive a serverless filesystem that forgets the file between requests.
 
 ```bash
 npm install
 npm run build
-npm start
+npm run start:railway
 ```
-
-`npm start` applies the schema and, when demo mode is on, creates the sample shop if it is missing. It does not wipe businesses that are already there.
 
 Set `DEMO_MODE=false`, real Twilio credentials, `PUBLIC_BASE_URL`, and a long `CRON_SECRET`. Point a cron job at `/api/cron/reminders`.
 

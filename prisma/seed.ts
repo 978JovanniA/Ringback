@@ -8,8 +8,8 @@ async function main() {
     await demo.resetAllAndSeed();
     console.log("Reset the database and loaded the Hart Electric demo.");
   } else {
-    const business = await demo.ensureDemoBusiness();
-    console.log(business ? `Demo ready: ${business.name}` : "DEMO_MODE is off, so no sample shop was created.");
+    const business = await demo.seedIfEmpty();
+    console.log(business ? `Demo ready: ${business.name}` : "Seed skipped.");
   }
   const { prisma } = await import("../src/lib/db");
   await prisma.$disconnect();

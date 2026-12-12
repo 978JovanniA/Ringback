@@ -5,6 +5,15 @@ import { buildVoicemailTwiml } from "../src/lib/twilio";
 import { formatPhone, isValidPhone, normalizePhone, phoneKey } from "../src/lib/phones";
 import { zonedTimeToUtc } from "../src/lib/time";
 import { inferUrgency } from "../src/lib/urgency";
+import { sqliteFilePath } from "../src/lib/sqlite-path";
+
+describe("sqlite path", () => {
+  it("points a volume URL at an absolute file and keeps local paths under prisma", () => {
+    expect(sqliteFilePath("file:/data/ringback.db", "/app")).toBe("/data/ringback.db");
+    expect(sqliteFilePath("file:///data/ringback.db", "/app")).toBe("/data/ringback.db");
+    expect(sqliteFilePath("file:./dev.db", "/app")).toBe("/app/prisma/dev.db");
+  });
+});
 
 describe("phones", () => {
   it("normalizes US numbers to E.164", () => {
