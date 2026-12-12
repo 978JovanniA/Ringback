@@ -30,6 +30,10 @@ export async function runReminders(now = new Date(), onlyBusinessId?: string, de
         ? `${callback.callerName} has been waiting ${wait}. Call ${phone}.`
         : `Unknown caller ${phone} has been waiting ${wait}.`;
       const smsBody = `${business.name || "Ringback"}: ${appBody}`;
+      await prisma.notification.updateMany({
+        where: { businessId: business.id, callbackId: callback.id, channel: "in_app", readAt: null },
+        data: { readAt: now },
+      });
       await prisma.notification.create({
         data: { businessId: business.id, callbackId: callback.id, body: appBody, channel: "in_app" },
       });
