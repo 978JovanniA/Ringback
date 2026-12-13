@@ -7,6 +7,8 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 
 COPY package.json package-lock.json ./
+COPY prisma ./prisma
+ENV DATABASE_URL="file:/data/ringback.db"
 RUN npm ci
 
 COPY . .
